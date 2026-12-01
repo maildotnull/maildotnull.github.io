@@ -3,159 +3,216 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MailDotNull — local mail catcher and email API mock</title>
-<meta name="description" content="Catch every email your app sends. A local mail catcher that also mocks the send APIs of Resend, SendGrid, Mailgun, Postmark, Mailjet, Brevo, and Amazon SES. Run it with npx maildotnull.">
+<title>MailDotNull: test emails locally with Resend, SendGrid, SES and SMTP</title>
+<meta name="description" content="A local mail catcher and email API mock. Test Resend, SendGrid, Mailgun, Postmark, Mailjet, Brevo, Amazon SES and SMTP emails without sending them. Free, open source, one command: npx maildotnull.">
+<link rel="canonical" href="https://maildotnull.github.io/">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141415" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="MailDotNull">
+<meta property="og:url" content="https://maildotnull.github.io/">
+<meta property="og:title" content="MailDotNull: test email without sending email">
+<meta property="og:description" content="Catch every email your app sends. Mocks the send APIs of Resend, SendGrid, Mailgun, Postmark, Mailjet, Brevo and Amazon SES, plus SMTP. Run it with npx maildotnull.">
+<meta property="og:image" content="https://maildotnull.github.io/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="MailDotNull: test email without sending email. npx maildotnull">
+<meta name="twitter:card" content="summary_large_image">
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "MailDotNull",
+  "url": "https://maildotnull.github.io/",
+  "description": "Local mail catcher and mock server for the email APIs of Resend, SendGrid, Mailgun, Postmark, Mailjet, Brevo and Amazon SES, plus SMTP.",
+  "applicationCategory": "DeveloperApplication",
+  "operatingSystem": "Linux, macOS, Windows",
+  "license": "https://opensource.org/licenses/MIT",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "downloadUrl": "https://www.npmjs.com/package/maildotnull",
+  "sameAs": ["https://github.com/maildotnull/maildotnull", "https://hub.docker.com/r/maildotnull/maildotnull"]
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    { "@type": "Question", "name": "How do I test Resend emails locally without sending them?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Run npx maildotnull and create the Resend client with baseUrl set to http://localhost:8025. resend.emails.send() returns a normal response with an id, and the message appears in the MailDotNull inbox at localhost:8025 instead of being delivered." } },
+    { "@type": "Question", "name": "Is MailDotNull an alternative to Mailpit or MailHog?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Yes. It catches SMTP mail like Mailpit and MailHog, on the same default ports 1025 and 8025. It also mocks the HTTP send APIs of Resend, SendGrid, Mailgun, Postmark, Mailjet, Brevo and Amazon SES, so apps that use those SDKs instead of SMTP can be tested too." } },
+    { "@type": "Question", "name": "Does MailDotNull ever send real email?",
+      "acceptedAnswer": { "@type": "Answer", "text": "No. Every message stays in memory on your machine and is never delivered. Restarting MailDotNull clears the inbox." } },
+    { "@type": "Question", "name": "Can I use it in CI and end-to-end tests?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Yes. Run the Docker image or npx maildotnull in your pipeline, or start it from your test setup with import { start } from \"maildotnull\". Tests can read caught mail through the inbox API, and AI agents through the built-in MCP server." } },
+    { "@type": "Question", "name": "Which API key do I need?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Any. MailDotNull accepts every API key and every SMTP login, so you can use placeholder values in development and tests." } },
+    { "@type": "Question", "name": "Is MailDotNull free?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Yes. It is open source under the MIT license and runs entirely on your machine." } }
+  ]
+}
+</script>
+
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;750&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
   :root {
-    --paper: #f7f9fc;
-    --surface: #ffffff;
-    --ink: #16203a;
-    --slate: #5a6680;
-    --rule: #dde3ee;
-    --blue: #3b62e0;
-    --blue-ink: #2a4cc0;
-    --green: #17845a;
-    --code-bg: #eef2f9;
-    --sans: "Geist", ui-sans-serif, system-ui, sans-serif;
-    --mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    --paper: #ffffff;
+    --wash: #f4f4f2;
+    --ink: #1d1d1f;
+    --mute: #5f5f66;
+    --rule: #e3e3df;
+    --brand: #3b62e0;
+    --brand-ink: #2848b4;
+    --caught: #1a7f52;
+    --sans: "Schibsted Grotesk", ui-sans-serif, system-ui, sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
     color-scheme: light dark;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --paper: #0f1528;
-      --surface: #161e36;
-      --ink: #e6eaf3;
-      --slate: #98a3bc;
-      --rule: #29334f;
-      --blue: #7d9bff;
-      --blue-ink: #a3b8ff;
-      --green: #4cc38a;
-      --code-bg: #1c2541;
+      --paper: #141415;
+      --wash: #1d1d1f;
+      --ink: #ececea;
+      --mute: #a3a3a8;
+      --rule: #2e2e31;
+      --brand: #8ea6ff;
+      --brand-ink: #a9bbff;
+      --caught: #52c48e;
     }
   }
 
   *, *::before, *::after { box-sizing: border-box; }
-  html { -webkit-text-size-adjust: 100%; }
-  body {
-    margin: 0;
-    background: var(--paper);
-    color: var(--ink);
-    font: 400 17px/1.6 var(--sans);
-    -webkit-font-smoothing: antialiased;
-  }
-  a { color: var(--blue-ink); text-underline-offset: 3px; }
-  a:hover { color: var(--blue); }
-  :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 4px; }
-  code, pre { font-family: var(--mono); font-size: 0.86em; }
+  html { -webkit-text-size-adjust: 100%; scroll-padding-top: 24px; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 400 17px/1.6 var(--sans); -webkit-font-smoothing: antialiased; }
+  a { color: var(--brand-ink); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+  a:hover { text-decoration-thickness: 2px; }
+  :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 4px; }
+  code, pre, kbd { font-family: var(--mono); font-size: 0.84em; }
+  p code, li code, dd code, summary code { color: var(--ink); white-space: nowrap; }
   img { max-width: 100%; height: auto; display: block; }
+  h1, h2, h3 { text-wrap: balance; }
+  pre { margin: 0; padding: 14px 16px; background: var(--wash); border-radius: 8px; overflow-x: auto; line-height: 1.6; }
 
-  .wrap { max-width: 1120px; margin: 0 auto; padding-inline: 24px; }
+  .wrap { max-width: 1160px; margin: 0 auto; padding-inline: 24px; }
+  .narrow { max-width: 40em; }
 
   /* Header */
-  .top { display: flex; align-items: center; justify-content: space-between; padding: 22px 0; }
-  .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 18px; color: var(--ink); text-decoration: none; letter-spacing: -0.01em; }
-  .brand img { width: 30px; height: 30px; }
-  .top nav { display: flex; gap: 22px; font-size: 15px; }
-  .top nav a { color: var(--slate); text-decoration: none; }
+  .top { display: flex; align-items: center; justify-content: space-between; padding: 20px 0; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; color: var(--ink); text-decoration: none; }
+  .brand img { width: 28px; height: 28px; }
+  .top nav { display: flex; gap: 24px; font-size: 15px; }
+  .top nav a { color: var(--mute); text-decoration: none; }
   .top nav a:hover { color: var(--ink); }
 
   /* Hero */
-  .hero { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 56px; align-items: start; padding: 56px 0 72px; }
-  h1 {
-    font-size: clamp(40px, 6.2vw, 68px);
-    line-height: 1.02;
-    letter-spacing: -0.035em;
-    font-weight: 750;
-    margin: 0 0 24px;
-    text-wrap: balance;
-  }
-  .lede { font-size: 19px; color: var(--slate); margin: 0 0 32px; max-width: 34em; }
+  .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 56px; align-items: center; padding: 72px 0 88px; }
+  h1 { font-size: clamp(44px, 6.6vw, 80px); line-height: 0.98; letter-spacing: -0.045em; font-weight: 800; margin: 0 0 28px; }
+  .lede { font-size: 19px; line-height: 1.55; color: var(--mute); margin: 0 0 36px; max-width: 31em; }
+  .cmd { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--ink); border-radius: 10px; padding: 6px 6px 6px 18px; font: 500 17px var(--mono); }
+  .cmd span::before { content: "$ "; color: var(--mute); }
+  .cmd button { margin-left: 10px; font: 500 14px var(--sans); cursor: pointer; background: var(--ink); color: var(--paper); border: 0; border-radius: 6px; padding: 9px 14px; }
+  .alt { margin: 18px 0 0; font-size: 15px; color: var(--mute); }
 
-  .cmd {
-    display: inline-flex; align-items: center; gap: 14px;
-    background: var(--ink); color: var(--paper);
-    border-radius: 12px; padding: 10px 10px 10px 18px;
-    font: 500 17px var(--mono);
-  }
-  .cmd span::before { content: "$ "; opacity: 0.5; }
-  .cmd button {
-    font: 500 14px var(--sans); cursor: pointer;
-    background: var(--blue); color: #fff; border: 0; border-radius: 8px; padding: 8px 14px;
-  }
-  @media (prefers-color-scheme: dark) { .cmd button { color: #0f1528; } }
-  .alt { margin: 18px 0 0; font-size: 15px; color: var(--slate); }
-
-  /* Provider switcher */
-  .switch { background: var(--surface); border: 1px solid var(--rule); border-radius: 16px; overflow: hidden; }
-  .tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 10px; border-bottom: 1px solid var(--rule); }
-  .tabs button {
-    font: 500 14px var(--sans); color: var(--slate); cursor: pointer;
-    background: none; border: 0; border-radius: 8px; padding: 6px 11px;
-  }
-  .tabs button:hover { color: var(--ink); background: var(--code-bg); }
-  .tabs button[aria-selected="true"] { color: var(--ink); background: var(--code-bg); box-shadow: inset 0 0 0 1px var(--rule); }
-  .pane { padding: 20px 22px 24px; }
-  .pane h2 { font-size: 14px; font-weight: 500; color: var(--slate); margin: 0 0 8px; letter-spacing: 0; }
-  .pane pre {
-    margin: 0 0 22px; padding: 14px 16px; background: var(--code-bg); border-radius: 10px;
-    overflow-x: auto; line-height: 1.55; white-space: pre;
-  }
-  .pane pre:last-child { margin-bottom: 0; }
-  .status { color: var(--green); font-weight: 500; }
-  .reply { transition: opacity 160ms ease; }
-  .reply.fresh { animation: land 420ms ease; }
-  @keyframes land { from { opacity: 0.25; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
-  .note { font-size: 14px; color: var(--slate); margin: 14px 0 0; }
-
-  /* Screenshot */
-  .shot { padding: 0 0 96px; }
-  .shot img { border-radius: 14px; border: 1px solid var(--rule); box-shadow: 0 30px 60px -30px rgba(22, 32, 58, 0.35); }
+  /* The interception: code, reply, and the message landing in the inbox */
+  .demo { border: 1px solid var(--rule); border-radius: 14px; background: var(--paper); }
+  .tabs { display: flex; flex-wrap: wrap; gap: 0; padding: 8px; border-bottom: 1px solid var(--rule); }
+  .tabs button { font: 500 14px var(--sans); color: var(--mute); cursor: pointer; background: none; border: 0; border-radius: 6px; padding: 6px 9px; }
+  .tabs button:hover { color: var(--ink); }
+  .tabs button[aria-selected="true"] { color: var(--paper); background: var(--ink); }
+  .flow { padding: 18px 18px 20px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .step-label { font-size: 13px; color: var(--mute); margin: 0 0 6px; }
+  .status { color: var(--caught); font-weight: 500; }
+  .landed { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 12px 14px; border-radius: 8px; border: 1px solid var(--rule); border-left: 3px solid var(--caught); }
+  .landed .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--caught); }
+  .landed .subj { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .landed .from { grid-column: 2; font-size: 13px; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .landed .badge { grid-row: 1 / span 2; grid-column: 3; font: 500 11px var(--mono); padding: 3px 7px; border-radius: 5px; background: var(--wash); color: var(--mute); }
+  .landed.fresh { animation: land 520ms cubic-bezier(.2, .8, .2, 1); }
+  @keyframes land { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: none; } }
 
   /* Sections */
-  section h2.title { font-size: clamp(28px, 3.4vw, 38px); letter-spacing: -0.025em; line-height: 1.1; font-weight: 650; margin: 0 0 32px; max-width: 20em; }
-  .features { padding: 0 0 96px; }
-  .features dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 56px; margin: 0; }
-  .features dl > div { padding: 22px 0; border-top: 1px solid var(--rule); }
-  .features dt { font-weight: 600; margin-bottom: 4px; }
-  .features dd { margin: 0; color: var(--slate); max-width: 36em; }
+  section { padding: 0 0 112px; }
+  h2 { font-size: clamp(30px, 3.8vw, 44px); letter-spacing: -0.03em; line-height: 1.05; font-weight: 800; margin: 0 0 18px; }
+  .intro { color: var(--mute); font-size: 18px; margin: 0 0 44px; max-width: 38em; }
+  .shot { padding-bottom: 112px; }
+  .shot img { border-radius: 12px; border: 1px solid var(--rule); }
 
-  .run { padding: 0 0 96px; }
-  .run-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; }
-  .run h3 { font-size: 17px; font-weight: 600; margin: 0 0 4px; }
-  .run p { margin: 0 0 12px; color: var(--slate); font-size: 15px; }
-  .run pre { margin: 0; padding: 14px 16px; background: var(--code-bg); border-radius: 10px; overflow-x: auto; line-height: 1.55; }
-  .ports { margin: 32px 0 0; color: var(--slate); font-size: 15px; }
+  /* Providers: one row per SDK */
+  .providers { border-top: 1px solid var(--ink); }
+  .providers > div { display: grid; grid-template-columns: 180px minmax(0, 1fr) minmax(0, 300px); gap: 8px 32px; padding: 22px 0; border-bottom: 1px solid var(--rule); align-items: baseline; }
+  .providers h3 { margin: 0; font-size: 19px; font-weight: 700; }
+  .providers p { margin: 0; color: var(--mute); max-width: 36em; }
+  .providers code.ep { font-size: 13px; color: var(--ink); background: none; padding: 0; justify-self: end; text-align: right; }
 
-  footer { border-top: 1px solid var(--rule); padding: 28px 0 40px; color: var(--slate); font-size: 14px; }
+  /* MCP */
+  .mcp { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 64px; align-items: start; }
+  .mcp ol { list-style: none; counter-reset: s; padding: 0; margin: 0 0 36px; }
+  .mcp ol li { counter-increment: s; display: grid; grid-template-columns: 34px minmax(0, 1fr); padding: 14px 0; border-top: 1px solid var(--rule); }
+  .mcp ol li::before { content: counter(s); font-weight: 800; color: var(--brand-ink); }
+  .mcp ol li b { display: block; }
+  .mcp ol li span { color: var(--mute); }
+  .tools { margin: 0; padding: 0; list-style: none; font-size: 15px; }
+  .tools li { padding: 6px 0; color: var(--mute); }
+  .tools code { color: var(--ink); }
+  .side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .install .tabs { border: 0; padding: 0 0 8px; }
+
+  /* Features */
+  .features { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 64px; margin: 0; }
+  .features > div { padding: 22px 0; border-top: 1px solid var(--rule); }
+  .features dt { font-weight: 700; margin-bottom: 4px; font-size: 18px; }
+  .features dd { margin: 0; color: var(--mute); max-width: 34em; }
+
+  /* Run */
+  .run-grid { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr) minmax(0, 1.3fr); gap: 32px; }
+  .run-grid h3 { font-size: 19px; font-weight: 700; margin: 0 0 4px; }
+  .run-grid p { margin: 0 0 12px; color: var(--mute); font-size: 15px; }
+  .ports { margin: 36px 0 0; color: var(--mute); }
+
+  /* FAQ */
+  .faq-list { max-width: 52em; }
+  .faq details { border-top: 1px solid var(--rule); }
+  .faq details:last-child { border-bottom: 1px solid var(--rule); }
+  .faq summary { cursor: pointer; list-style: none; padding: 20px 40px 20px 0; font-weight: 700; font-size: 18px; position: relative; }
+  .faq summary::-webkit-details-marker { display: none; }
+  .faq summary::after { content: "+"; position: absolute; right: 4px; top: 16px; font-size: 24px; font-weight: 400; color: var(--mute); }
+  .faq details[open] summary::after { content: "−"; }
+  .faq details p { margin: 0 0 22px; color: var(--mute); max-width: 44em; }
+
+  footer { border-top: 1px solid var(--rule); padding: 28px 0 44px; color: var(--mute); font-size: 15px; }
   footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  footer nav { display: flex; gap: 20px; }
 
-  @media (max-width: 900px) {
-    .hero { grid-template-columns: minmax(0, 1fr); gap: 40px; padding: 32px 0 56px; }
-    .features dl, .run-grid { grid-template-columns: minmax(0, 1fr); }
-    .run-grid { gap: 24px; }
-    .shot, .features, .run { padding-bottom: 64px; }
+  @media (max-width: 960px) {
+    .hero, .mcp { grid-template-columns: minmax(0, 1fr); gap: 44px; }
+    .hero { padding: 36px 0 64px; }
+    .providers > div { grid-template-columns: minmax(0, 1fr); }
+    .providers code.ep { justify-self: start; text-align: left; }
+    .features, .run-grid { grid-template-columns: minmax(0, 1fr); }
+    section, .shot { padding-bottom: 80px; }
   }
-  @media (max-width: 480px) {
+  @media (max-width: 520px) {
     .wrap { padding-inline: 16px; }
     .top nav a.hide-sm { display: none; }
     .lede { font-size: 17px; }
-    .pane { padding: 16px; }
+    .cmd { font-size: 15px; }
   }
-  @media (prefers-reduced-motion: reduce) {
-    .reply.fresh { animation: none; }
-  }
+  @media (prefers-reduced-motion: reduce) { .landed.fresh { animation: none; } }
 </style>
 </head>
 <body>
 <header class="wrap top">
-  <a class="brand" href="./"><img src="assets/logo.svg" alt="" width="30" height="30">MailDotNull</a>
-  <nav>
-    <a class="hide-sm" href="#features">Features</a>
-    <a class="hide-sm" href="#run">Run it</a>
+  <a class="brand" href="./"><img src="assets/logo.svg" alt="" width="28" height="28">MailDotNull</a>
+  <nav aria-label="Main">
+    <a class="hide-sm" href="#providers">Providers</a>
+    <a class="hide-sm" href="#mcp">AI agents</a>
+    <a class="hide-sm" href="#run">Install</a>
     <a href="https://github.com/maildotnull/maildotnull">GitHub</a>
   </nav>
 </header>
@@ -164,18 +221,34 @@
   <div class="wrap hero">
     <div>
       <h1>Test email without sending email.</h1>
-      <p class="lede">MailDotNull catches mail from SMTP and from the official SDKs of Resend, SendGrid, Mailgun, Postmark, Mailjet, Brevo, and Amazon SES. Change one base URL and every message lands in a live inbox on your machine. Nothing is delivered.</p>
+      <p class="lede">MailDotNull is a local inbox for development and tests. It speaks SMTP and the send APIs of Resend, SendGrid, Mailgun, Postmark, Mailjet, Brevo and Amazon SES, so you change one base URL and every message your app sends lands on your machine instead of in someone's mailbox.</p>
       <div class="cmd"><span id="cmd-text">npx maildotnull</span><button type="button" id="copy">Copy</button></div>
-      <p class="alt">Then open <a href="http://localhost:8025">localhost:8025</a>. Prefer containers? <a href="#run">Run it with Docker.</a></p>
+      <p class="alt">Then open <a href="http://localhost:8025">localhost:8025</a>. Or <a href="#run">run it with Docker</a>.</p>
     </div>
 
-    <div class="switch">
-      <div class="tabs" role="tablist" aria-label="Provider"></div>
-      <div class="pane" role="tabpanel" id="pane" tabindex="0">
-        <h2>Point your client at MailDotNull</h2>
-        <pre><code id="code"></code></pre>
-        <h2>What it answers</h2>
-        <pre class="reply" id="reply"></pre>
+    <div class="demo">
+      <div class="tabs" role="tablist" aria-label="Email provider"></div>
+      <div class="flow" role="tabpanel" id="pane" tabindex="0" aria-live="polite">
+        <div>
+          <p class="step-label">Your code</p>
+          <pre><code id="code">const resend = new Resend("re_anything", {
+  baseUrl: "http://localhost:8025",
+});</code></pre>
+        </div>
+        <div>
+          <p class="step-label">What your SDK gets back</p>
+          <pre id="reply"><span class="status">200 OK</span>
+{ "id": "4ef3b7c2-9a1d-4c5e-8f20-6b8d1e0a7c31" }</pre>
+        </div>
+        <div>
+          <p class="step-label">Where the email goes</p>
+          <div class="landed" id="landed">
+            <span class="dot" aria-hidden="true"></span>
+            <span class="subj" id="landed-subj">Welcome to Greenhouse, Mara</span>
+            <span class="badge" id="landed-src">resend</span>
+            <span class="from" id="landed-from">hello@greenhouse.example to mara@studio.example</span>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -183,30 +256,87 @@
   <div class="wrap shot">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="assets/inbox-dark.png">
-      <img src="assets/inbox-light.png" alt="The MailDotNull inbox showing caught messages from several providers, with an HTML email preview." loading="lazy" width="1440" height="900">
+      <img src="assets/inbox-light.png" alt="The MailDotNull inbox with test emails from Resend, SendGrid, Mailjet, Amazon SES, Brevo, Postmark, Mailgun and SMTP, showing an HTML email preview." width="1440" height="900" fetchpriority="high">
     </picture>
   </div>
 
-  <section class="wrap features" id="features">
-    <h2 class="title">Everything a mail catcher does, plus the APIs your app actually calls.</h2>
-    <dl>
-      <div><dt>Responses your SDK believes</dt><dd>Each endpoint returns the provider's real success shape, like message IDs, <code>Queued. Thank you.</code>, or HTTP 202 with <code>X-Message-Id</code>. No test doubles in your code.</dd></div>
-      <div><dt>A live inbox</dt><dd>Messages appear the moment they're sent, no refresh needed. Read HTML, plain text, headers, the raw payload, and attachments.</dd></div>
-      <div><dt>Every screen, light and dark</dt><dd>Preview at desktop, tablet, and mobile widths, and see how Gmail, Apple Mail, Outlook.com, and Yahoo render your mail in dark mode.</dd></div>
-      <div><dt>HTML and link checks</dt><dd>Flag CSS that breaks in mail clients, and check every link's HTTP status with one click.</dd></div>
-      <div><dt>Failures on demand</dt><dd>Make any provider return rate limits, server errors, delays, or timeouts, in its real error format, to test how your app copes.</dd></div>
-      <div><dt>Readable by AI agents</dt><dd>A built-in MCP server at <code>/mcp</code> lets coding agents wait for an email, then follow its link or read its code.</dd></div>
+  <section class="wrap" id="providers">
+    <h2>Works with the SDK you already use</h2>
+    <p class="intro">Each endpoint answers in the provider's real format, with message IDs and status codes, so the official SDK treats the send as a success. Any API key is accepted.</p>
+    <div class="providers">
+      <div><h3>Resend</h3><p>Test Resend emails locally: pass <code>baseUrl</code> to the Resend client and <code>resend.emails.send()</code> returns a real-looking <code>id</code> while the email lands in your inbox.</p><code class="ep">POST /emails</code></div>
+      <div><h3>SendGrid</h3><p>A SendGrid sandbox you run yourself. Point <code>@sendgrid/mail</code> at it with <code>setDefaultRequest</code>; each personalization becomes its own message, answered with 202 and an <code>X-Message-Id</code>.</p><code class="ep">POST /v3/mail/send</code></div>
+      <div><h3>Mailgun</h3><p>Use <code>mailgun.js</code> with any domain and key. Form fields, attachments and custom headers are parsed, and the reply is the familiar <code>Queued. Thank you.</code></p><code class="ep">POST /v3/{domain}/messages</code></div>
+      <div><h3>Postmark</h3><p>Set <code>requestHost</code> on the Postmark <code>ServerClient</code>. Single and batch sends both work and return a <code>MessageID</code> per message.</p><code class="ep">POST /email, /email/batch</code></div>
+      <div><h3>Mailjet</h3><p>The v3.1 Send API that <code>node-mailjet</code> calls, including several messages per request and per-recipient results.</p><code class="ep">POST /v3.1/send</code></div>
+      <div><h3>Brevo</h3><p>Transactional email through the Brevo SDK: set its base path and every send returns a <code>messageId</code>.</p><code class="ep">POST /v3/smtp/email</code></div>
+      <div><h3>Amazon SES</h3><p>Test SES without the SES sandbox or verified identities. <code>SESv2Client</code> with a local endpoint, for simple and raw MIME sends.</p><code class="ep">POST /v2/email/outbound-emails</code></div>
+      <div><h3>SMTP</h3><p>Nodemailer, Rails Action Mailer, Django, Laravel, Spring: any SMTP client works. Plain, STARTTLS and TLS ports, any login. A drop-in for Mailpit and MailHog.</p><code class="ep">ports 1025, 1587, 1465</code></div>
+    </div>
+  </section>
+
+  <section class="wrap" id="mcp">
+    <div class="mcp">
+      <div>
+        <h2>Let your coding agent check the email</h2>
+        <p class="intro">MailDotNull has a built-in MCP server. Claude Code, Cursor, VS Code and other agents can sign up a test user, wait for the confirmation email and use its link or code, without you copying anything out of an inbox.</p>
+        <ol>
+          <li><div><b>The agent triggers the email</b><span>For example by running your sign-up or password-reset flow.</span></div></li>
+          <li><div><b>It waits for the message</b><span><code>wait_for_message</code> returns as soon as a matching email arrives, and ignores older ones.</span></div></li>
+          <li><div><b>It reads the result</b><span>The visible text, every link and the likely verification codes come back ready to use.</span></div></li>
+        </ol>
+        <ul class="tools">
+          <li><code>list_messages</code> search and filter the inbox</li>
+          <li><code>get_message</code> text, links, codes, recipients, headers</li>
+          <li><code>wait_for_message</code> wait for the next matching email</li>
+          <li><code>get_attachment</code> read an invoice, calendar invite or image</li>
+          <li><code>delete_messages</code> clean up the agent's own test mail</li>
+        </ul>
+      </div>
+      <div class="side">
+        <div class="install">
+          <p class="step-label">Connect your agent</p>
+          <div class="tabs" role="tablist" aria-label="MCP client" id="mcp-tabs"></div>
+          <pre><code id="mcp-code">claude mcp add --transport http maildotnull http://localhost:8025/mcp</code></pre>
+        </div>
+        <div>
+          <p class="step-label">What the agent gets back from <code>wait_for_message</code></p>
+          <pre><code>{
+  "subject": "Your Tidepool sign-in code: 482913",
+  "from": "Tidepool &lt;no-reply@tidepool.example&gt;",
+  "to": ["jonas@field.example"],
+  "text": "Your sign-in code is 482913. It expires in 10 minutes.",
+  "codes": ["482913"],
+  "links": [],
+  "attachments": []
+}</code></pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap" id="features">
+    <h2>More than a mail catcher</h2>
+    <p class="intro">Everything you need to check an email before a real person sees it.</p>
+    <dl class="features">
+      <div><dt>A live inbox</dt><dd>Messages appear the moment they're sent. Read the HTML, plain text, headers, raw payload and attachments, or open one full screen.</dd></div>
+      <div><dt>Every screen, light and dark</dt><dd>Preview at desktop, tablet and phone widths, and see how Gmail, Apple Mail, Outlook.com and Yahoo render your email in dark mode.</dd></div>
+      <div><dt>HTML and link checks</dt><dd>Find CSS that breaks in common mail clients, and check every link's HTTP status with one click.</dd></div>
+      <div><dt>Failures on demand</dt><dd>Make any provider return rate limits, server errors, delays or timeouts in its real error format, and see how your app copes.</dd></div>
       <div><dt>Start it from your tests</dt><dd><code>import { start } from "maildotnull"</code> boots a server in your test setup and stops it afterwards. TypeScript types included.</dd></div>
-      <div><dt>Nothing to clean up</dt><dd>Everything lives in memory and a restart clears it. Any API key or SMTP login is accepted. Assert on caught mail from your tests through the inbox API.</dd></div>
+      <div><dt>Made for CI</dt><dd>Run the Docker image or <code>npx maildotnull</code> in your pipeline and assert on caught mail through the inbox API.</dd></div>
+      <div><dt>Nothing leaves your machine</dt><dd>Messages live in memory and are never delivered. A restart clears the inbox.</dd></div>
+      <div><dt>Free and open source</dt><dd>MIT licensed. One small binary for Linux, macOS and Windows, on x64 and arm64.</dd></div>
     </dl>
   </section>
 
   <section class="wrap run" id="run">
-    <h2 class="title">Run it</h2>
+    <h2>Install</h2>
+    <p class="intro">Pick whatever fits your setup. All three start the same server.</p>
     <div class="run-grid">
       <div>
         <h3>npx</h3>
-        <p>Needs Node.js 18 or later. Downloads a prebuilt binary for your platform.</p>
+        <p>Needs Node.js 18 or later. Downloads one prebuilt binary for your platform.</p>
         <pre><code>npx maildotnull</code></pre>
       </div>
       <div>
@@ -219,97 +349,129 @@
       </div>
       <div>
         <h3>From source</h3>
-        <p>Needs Node.js, pnpm, and Go 1.26.</p>
+        <p>Needs Node.js, pnpm and Go.</p>
         <pre><code>git clone https://github.com/maildotnull/maildotnull
 cd maildotnull
-pnpm install && pnpm dev</code></pre>
+pnpm install &amp;&amp; pnpm dev</code></pre>
       </div>
     </div>
-    <p class="ports">Web inbox and provider APIs on port 8025. SMTP on 1025 (plain), 1587 (STARTTLS), and 1465 (TLS). Every port can be changed with an environment variable; see the <a href="https://github.com/maildotnull/maildotnull#configuration">README</a>.</p>
+    <p class="ports narrow">The inbox, provider APIs and MCP server run on port 8025, SMTP on 1025 (plain), 1587 (STARTTLS) and 1465 (TLS). Every port can be changed; see the <a href="https://github.com/maildotnull/maildotnull#configuration">configuration options</a>.</p>
+  </section>
+
+  <section class="wrap faq" id="faq">
+    <h2>Questions</h2>
+    <div class="faq-list">
+      <details><summary>How do I test Resend emails locally without sending them?</summary><p>Run <code>npx maildotnull</code> and create the Resend client with <code>baseUrl: "http://localhost:8025"</code>. <code>resend.emails.send()</code> returns a normal response with an <code>id</code>, and the email shows up in the inbox at localhost:8025 instead of being delivered. The same works for SendGrid, Mailgun, Postmark, Mailjet, Brevo and Amazon SES.</p></details>
+      <details><summary>Is MailDotNull an alternative to Mailpit or MailHog?</summary><p>Yes. It catches SMTP mail like Mailpit and MailHog, on the same default ports 1025 and 8025. It also mocks the HTTP send APIs of the big email providers, so apps that use an SDK instead of SMTP can be tested the same way.</p></details>
+      <details><summary>Does MailDotNull ever send real email?</summary><p>No. Every message stays in memory on your machine and is never delivered. Restarting MailDotNull clears the inbox.</p></details>
+      <details><summary>Can I use it in CI and end-to-end tests?</summary><p>Yes. Run the Docker image or <code>npx maildotnull</code> in your pipeline, or start it from your test setup with <code>import { start } from "maildotnull"</code>. Playwright and Cypress tests can read caught mail through the inbox API, and AI agents through the MCP server.</p></details>
+      <details><summary>Which API key do I need?</summary><p>Any. MailDotNull accepts every API key and every SMTP login, so placeholder values are fine in development and tests.</p></details>
+      <details><summary>Is MailDotNull free?</summary><p>Yes. It is open source under the MIT license and runs entirely on your machine.</p></details>
+    </div>
   </section>
 </main>
 
 <footer>
   <div class="wrap">
     <span>MailDotNull is MIT licensed.</span>
-    <a href="https://github.com/maildotnull/maildotnull">Source on GitHub</a>
+    <nav aria-label="Elsewhere">
+      <a href="https://github.com/maildotnull/maildotnull">GitHub</a>
+      <a href="https://www.npmjs.com/package/maildotnull">npm</a>
+      <a href="https://hub.docker.com/r/maildotnull/maildotnull">Docker Hub</a>
+    </nav>
   </div>
 </footer>
 
 <script>
   const PROVIDERS = [
-    { name: "Resend",
+    { name: "Resend", src: "resend",
       code: 'const resend = new Resend("re_anything", {\n  baseUrl: "http://localhost:8025",\n});',
-      status: "200 OK",
-      body: '{ "id": "4ef3b7c2-9a1d-4c5e-8f20-6b8d1e0a7c31" }' },
-    { name: "SendGrid",
-      code: 'client.setApiKey("SG.anything");\nclient.setDefaultRequest("baseUrl", "http://localhost:8025");',
-      status: "202 Accepted",
-      body: "X-Message-Id: 9c1e5a07-3b2f-4d6a-a8e4-1f7c2d9b0e56" },
-    { name: "Mailgun",
+      status: "200 OK", body: '{ "id": "4ef3b7c2-9a1d-4c5e-8f20-6b8d1e0a7c31" }',
+      subj: "Welcome to Greenhouse, Mara", from: "hello@greenhouse.example to mara@studio.example" },
+    { name: "SendGrid", src: "sendgrid",
+      code: 'sgMail.setApiKey("SG.anything");\nsgMail.setDefaultRequest("baseUrl", "http://localhost:8025");',
+      status: "202 Accepted", body: "X-Message-Id: 9c1e5a07-3b2f-4d6a-a8e4-1f7c2d9b0e56",
+      subj: "Your Tidepool sign-in code: 482913", from: "no-reply@tidepool.example to jonas@field.example" },
+    { name: "Mailgun", src: "mailgun",
       code: 'const mg = mailgun.client({\n  username: "api",\n  key: "anything",\n  url: "http://localhost:8025",\n});',
-      status: "200 OK",
-      body: '{\n  "id": "<0b7e2c4f-…@mg.example.com>",\n  "message": "Queued. Thank you."\n}' },
-    { name: "Postmark",
+      status: "200 OK", body: '{\n  "id": "<0b7e2c4f-…@mg.example.com>",\n  "message": "Queued. Thank you."\n}',
+      subj: "Confirm your email address", from: "hello@tidepool.example to jonas@field.example" },
+    { name: "Postmark", src: "postmark",
       code: 'const client = new ServerClient("anything", {\n  requestHost: "localhost:8025",\n  useHttps: false,\n});',
-      status: "200 OK",
-      body: '{\n  "To": "you@example.com",\n  "SubmittedAt": "2026-11-10T09:30:00.000Z",\n  "MessageID": "e2d4a9f1-…",\n  "ErrorCode": 0,\n  "Message": "OK"\n}' },
-    { name: "Mailjet",
+      status: "200 OK", body: '{ "MessageID": "e2d4a9f1-…", "ErrorCode": 0, "Message": "OK" }',
+      subj: "Invoice INV-2041 from Ledgerly", from: "billing@ledgerly.example to finance@studio.example" },
+    { name: "Mailjet", src: "mailjet",
       code: 'const mailjet = new Mailjet({\n  apiKey: "anything",\n  apiSecret: "anything",\n  config: { host: "localhost:8025" },\n});',
-      status: "200 OK",
-      body: '{ "Messages": [{\n  "Status": "success",\n  "To": [{ "Email": "you@example.com",\n          "MessageID": 288230380148531200, … }]\n}] }' },
-    { name: "Brevo",
-      code: '// Set the SDK base path:\nbasePath: "http://localhost:8025/v3"',
-      status: "201 Created",
-      body: '{ "messageId": "<5a8c0e3d-…@maildotnull>" }' },
-    { name: "Amazon SES",
+      status: "200 OK", body: '{ "Messages": [{ "Status": "success", … }] }',
+      subj: "Reset your Fieldnote password", from: "security@fieldnote.example to mara@studio.example" },
+    { name: "Brevo", src: "brevo",
+      code: '// Set the Brevo SDK base path:\nbasePath: "http://localhost:8025/v3"',
+      status: "201 Created", body: '{ "messageId": "<5a8c0e3d-…@maildotnull>" }',
+      subj: "Invitation: Q1 planning, Fri Jan 8", from: "invites@orbit.example to mara@studio.example" },
+    { name: "Amazon SES", src: "ses",
       code: 'const ses = new SESv2Client({\n  endpoint: "http://localhost:8025",\n  credentials: { accessKeyId: "x", secretAccessKey: "x" },\n});',
-      status: "200 OK",
-      body: '{ "MessageId": "7f3a1c9e-2b4d-4e8f-9a06-c5d1b8e2f473" }' },
-    { name: "SMTP",
+      status: "200 OK", body: '{ "MessageId": "7f3a1c9e-2b4d-4e8f-9a06-c5d1b8e2f473" }',
+      subj: "Your order #58213 has shipped", from: "orders@kiln-and-co.example to jonas@field.example" },
+    { name: "SMTP", src: "smtp",
       code: 'nodemailer.createTransport({\n  host: "localhost",\n  port: 1025, // 1587 STARTTLS, 1465 TLS\n});',
-      status: "250",
-      body: "2.0.0 OK: queued" },
+      status: "250", body: "2.0.0 OK: queued",
+      subj: "Your week in Larder: 3 recipes saved", from: "digest@larder.example to mara@studio.example" },
   ];
 
-  const tabs = document.querySelector(".tabs");
-  const code = document.getElementById("code");
-  const reply = document.getElementById("reply");
-
-  function show(i, focus) {
-    const p = PROVIDERS[i];
-    tabs.querySelectorAll("button").forEach((b, j) => {
-      b.setAttribute("aria-selected", String(i === j));
-      b.tabIndex = i === j ? 0 : -1;
-      if (i === j && focus) b.focus();
+  // Accessible tab list: arrow keys move between tabs, show(i) renders tab i.
+  function tabList(container, items, show) {
+    items.forEach((item, i) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.role = "tab";
+      b.textContent = item.name;
+      b.addEventListener("click", () => select(i));
+      container.append(b);
     });
-    code.textContent = p.code;
-    reply.replaceChildren(
+    function select(i, focus) {
+      [...container.children].forEach((b, j) => {
+        b.setAttribute("aria-selected", String(i === j));
+        b.tabIndex = i === j ? 0 : -1;
+        if (i === j && focus) b.focus();
+      });
+      show(items[i]);
+    }
+    container.addEventListener("keydown", (e) => {
+      const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+      if (!step) return;
+      e.preventDefault();
+      const cur = [...container.children].findIndex((b) => b.getAttribute("aria-selected") === "true");
+      select((cur + step + items.length) % items.length, true);
+    });
+    return select;
+  }
+
+  const landed = document.getElementById("landed");
+  const selectProvider = tabList(document.querySelector(".demo .tabs"), PROVIDERS, (p) => {
+    document.getElementById("code").textContent = p.code;
+    document.getElementById("reply").replaceChildren(
       Object.assign(document.createElement("span"), { className: "status", textContent: p.status }),
       document.createTextNode("\n" + p.body),
     );
-    reply.classList.remove("fresh");
-    void reply.offsetWidth;
-    reply.classList.add("fresh");
-  }
+    document.getElementById("landed-subj").textContent = p.subj;
+    document.getElementById("landed-from").textContent = p.from;
+    document.getElementById("landed-src").textContent = p.src;
+    landed.classList.remove("fresh");
+    void landed.offsetWidth;
+    landed.classList.add("fresh");
+  });
+  selectProvider(0);
+  landed.classList.remove("fresh");
 
-  PROVIDERS.forEach((p, i) => {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.role = "tab";
-    b.id = "tab-" + i;
-    b.setAttribute("aria-controls", "pane");
-    b.textContent = p.name;
-    b.addEventListener("click", () => show(i));
-    tabs.append(b);
-  });
-  tabs.addEventListener("keydown", (e) => {
-    const cur = PROVIDERS.findIndex((_, j) => tabs.children[j].getAttribute("aria-selected") === "true");
-    const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
-    if (step) { e.preventDefault(); show((cur + step + PROVIDERS.length) % PROVIDERS.length, true); }
-  });
-  show(0);
-  reply.classList.remove("fresh");
+  const MCP_URL = "http://localhost:8025/mcp";
+  const MCP_CLIENTS = [
+    { name: "Claude Code", code: `claude mcp add --transport http maildotnull ${MCP_URL}` },
+    { name: "Cursor", code: `// .cursor/mcp.json\n${JSON.stringify({ mcpServers: { maildotnull: { url: MCP_URL } } }, null, 2)}` },
+    { name: "VS Code", code: `// .vscode/mcp.json\n${JSON.stringify({ servers: { maildotnull: { type: "http", url: MCP_URL } } }, null, 2)}` },
+  ];
+  tabList(document.getElementById("mcp-tabs"), MCP_CLIENTS, (c) => {
+    document.getElementById("mcp-code").textContent = c.code;
+  })(0);
 
   const copy = document.getElementById("copy");
   copy.addEventListener("click", async () => {
